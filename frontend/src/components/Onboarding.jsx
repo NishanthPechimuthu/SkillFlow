@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { Loader2 } from 'lucide-react';
+import { Loader2, ArrowLeft } from 'lucide-react';
+import { db } from '../firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
-export default function Onboarding({ setPlan, loading, setLoading }) {
+export default function Onboarding({ user, onBack, onPlanCreated }) {
+  const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     goal: '',
     currentKnowledge: '',
@@ -14,9 +17,23 @@ export default function Onboarding({ setPlan, loading, setLoading }) {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await axios.post('http://localhost:5000/api/generate-plan', formData);
-      setPlan(res.data);
+      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+      const res = await axios.post(`${API_URL}/api/generate-plan`, formData);
+      
+      const newPlan = {
+        ...res.data,
+        goal: formData.goal,
+        uid: user.uid,
+        completedMilestones: [],
+        createdAt: serverTimestamp()
+      };
+
+      const docRef = await addDoc(collection(db, "plans"), newPlan);
+      newPlan.id = docRef.id;
+      
+      onPlanCreated(newPlan);
     } catch (err) {
+      console.error(err);
       alert("Failed to generate plan. Please try again.");
     } finally {
       setLoading(false);
@@ -24,8 +41,11 @@ export default function Onboarding({ setPlan, loading, setLoading }) {
   };
 
   return (
-    <div className="glass rounded-2xl p-8 max-w-2xl mx-auto">
-      <h2 className="text-2xl font-semibold mb-6">What do you want to learn?</h2>
+    <div className="glass rounded-2xl p-8 max-w-2xl mx-auto relative animate-in fade-in slide-in-from-bottom-4">
+      <button onClick={onBack} className="absolute top-8 left-8 text-gray-400 hover:text-white transition-colors">
+        <ArrowLeft className="w-5 h-5" />
+      </button>
+      <h2 className="text-2xl font-semibold mb-6 text-center">What do you want to learn?</h2>
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
           <label className="block text-sm font-medium mb-2 text-gray-300">Learning Goal</label>
